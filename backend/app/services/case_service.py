@@ -26,6 +26,10 @@ class CaseService:
         self.analyzed_cases: set = set()
         self.audit_logs: List[Dict[str, Any]] = []
 
+    def ensure_bootstrapped(self):
+        if not self.cached_cases:
+            self.bootstrap_system()
+
     def bootstrap_system(self):
         """
         Runs lakehouse pipeline if not already run, populates graph with Gold tables,
@@ -209,6 +213,7 @@ class CaseService:
             }
 
     def list_cases(self) -> List[CaseDetail]:
+        self.ensure_bootstrapped()
         res = []
         for cid, data in self.cached_cases.items():
             sub = graph_engine.get_subgraph_for_case(cid)
@@ -233,6 +238,7 @@ class CaseService:
         return res
 
     def get_case(self, case_id: str) -> Optional[CaseDetail]:
+        self.ensure_bootstrapped()
         data = self.cached_cases.get(case_id)
         if not data:
             return None
@@ -368,6 +374,7 @@ class CaseService:
         }
 
     def get_dashboard_summary(self) -> DashboardSummary:
+        self.ensure_bootstrapped()
         graph_engine.calculate_metrics()
         full = graph_engine.get_full_graph()
         all_leads = leads_engine.generate_leads()

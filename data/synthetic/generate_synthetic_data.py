@@ -218,6 +218,13 @@ def generate_all_datasets():
         "criminal_history.csv": criminal_history
     }
 
+    return table_map
+
+def get_in_memory_datasets():
+    return generate_all_datasets()
+
+if __name__ == "__main__":
+    table_map = generate_all_datasets()
     for filename, data in table_map.items():
         filepath = os.path.join(DATA_DIR, filename)
         if data:
@@ -227,8 +234,4 @@ def generate_all_datasets():
                 writer.writeheader()
                 writer.writerows(data)
             print(f"  - {filename}: {len(data)} records")
-
     print(f"[Done] Generated {len(table_map)} synthetic CSV datasets successfully!")
-
-if __name__ == "__main__":
-    generate_all_datasets()

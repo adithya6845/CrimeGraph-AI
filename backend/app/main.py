@@ -20,6 +20,9 @@ async def lifespan(app: FastAPI):
     yield
     print("[CrimeGraph AI] Backend shutdown complete.")
 
+# Ensure data is bootstrapped on startup (crucial for serverless environments)
+case_service.ensure_bootstrapped()
+
 app = FastAPI(
     title="CrimeGraph AI — Investigative Intelligence Platform",
     description="Backend APIs for criminal network analysis, Databricks Medallion pipeline, AI entity extraction, graph analytics, and What-If investigation simulator.",

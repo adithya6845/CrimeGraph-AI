@@ -2,7 +2,11 @@ import json
 import re
 import time
 from typing import Dict, Any, Optional, List, Tuple
-from openai import OpenAI
+try:
+    from openai import OpenAI
+except ImportError:
+    OpenAI = None
+
 from backend.app.ai.nlp_extractor import NLPEntityExtractor
 from backend.app.graph.graph_adapter import graph_engine
 from backend.app.services.case_service import case_service
@@ -13,6 +17,8 @@ nlp = NLPEntityExtractor()
 
 def call_llm(prompt: str) -> Tuple[Optional[dict], float]:
     t0 = time.time()
+    if OpenAI is None:
+        return None, 0.0
     try:
         client = OpenAI(
             base_url="https://integrate.api.nvidia.com/v1",

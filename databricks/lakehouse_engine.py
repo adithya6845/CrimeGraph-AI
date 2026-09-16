@@ -12,6 +12,14 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYNTHETIC_DIR = os.path.join(BASE_DIR, "data", "synthetic")
 LAKEHOUSE_DIR = os.path.join(BASE_DIR, "data", "lakehouse")
 
+try:
+    from data.synthetic.generate_synthetic_data import get_in_memory_datasets
+except ImportError:
+    try:
+        from synthetic.generate_synthetic_data import get_in_memory_datasets
+    except ImportError:
+        get_in_memory_datasets = None
+
 class LakehousePipeline:
     def __init__(self):
         self.bronze_tables: Dict[str, List[Dict[str, Any]]] = {}
@@ -25,11 +33,22 @@ class LakehousePipeline:
         }
 
     def _read_csv(self, filename: str) -> List[Dict[str, Any]]:
-        # Check synthetic dir first, then lakehouse dir
-        filepath = os.path.join(SYNTHETIC_DIR, filename)
-        if not os.path.exists(filepath):
-            filepath = os.path.join(LAKEHOUSE_DIR, filename)
-        if not os.path.exists(filepath):
+        candidates = [
+            os.path.join(SYNTHETIC_DIR, filename),
+            os.path.join(LAKEHOUSE_DIR, filename),
+            os.path.join(os.getcwd(), "data", "synthetic", filename),
+            os.path.join(os.getcwd(), "data", "lakehouse", filename),
+            os.path.join("/var/task", "data", "synthetic", filename),
+        ]
+        filepath = None
+        for cand in candidates:
+            if os.path.exists(cand):
+                filepath = cand
+                break
+        if not filepath:
+            if get_in_memory_datasets:
+                in_mem = get_in_memory_datasets()
+                return in_mem.get(filename, [])
             return []
         
         rows = []

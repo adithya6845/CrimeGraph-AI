@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import time
 from typing import Dict, Any, Optional, List, Tuple
@@ -17,12 +18,13 @@ nlp = NLPEntityExtractor()
 
 def call_llm(prompt: str) -> Tuple[Optional[dict], float]:
     t0 = time.time()
-    if OpenAI is None:
+    api_key = os.getenv("NVIDIA_API_KEY")
+    if OpenAI is None or not api_key:
         return None, 0.0
     try:
         client = OpenAI(
             base_url="https://integrate.api.nvidia.com/v1",
-            api_key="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",
+            api_key=api_key,
             timeout=30.0
         )
         completion = client.chat.completions.create(

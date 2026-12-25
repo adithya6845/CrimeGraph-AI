@@ -1,9 +1,10 @@
 import json
+import os
 from openai import OpenAI
 try:
     client = OpenAI(
       base_url="https://integrate.api.nvidia.com/v1",
-      api_key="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"
+      api_key=os.environ["NVIDIA_API_KEY"]
     )
     models = client.models.list()
     for m in models.data:

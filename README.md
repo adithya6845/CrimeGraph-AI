@@ -1,43 +1,56 @@
 # CrimeGraph AI
 
-CrimeGraph AI is a synthetic-data investigation-support demo. It loads the CSV files in `data/synthetic/`, transforms them through a local Bronze/Silver/Gold-style pipeline, and builds an in-memory NetworkX graph used by a FastAPI service and a React dashboard.
+CrimeGraph AI is a synthetic-data investigation-support prototype. It loads CSV records from `data/synthetic/`, processes them through an in-process Bronze/Silver/Gold-style pipeline, builds a NetworkX graph, and exposes investigative data through a FastAPI API and React dashboard. The records and findings are synthetic and intended for human review only; they are not proof of guilt and must not be used for punitive decisions.
 
-> **Responsible use:** The bundled records and investigative findings are synthetic. Extraction and graph-analysis results are leads for human review, not proof of guilt. Do not use this demo to make punitive decisions or load real personal or investigative records without appropriate security, privacy, and legal review.
+## Verified features
 
-## What is implemented
+- Local CSV ingestion and normalization through `databricks/lakehouse_engine.py`.
+- In-memory NetworkX graph construction with degree and betweenness metrics, greedy-modularity communities, bridge-node detection, case/entity subgraphs, shortest paths, and node-removal simulation.
+- Deterministic rule/regex narrative entity and relationship extraction, suspicious-pattern detection, investigation-lead generation, evidence lookup, audit entries, and What-If responses.
+- FastAPI endpoints for the dashboard, cases, network exploration, entity details, leads, patterns, evidence, investigation, and What-If analysis.
+- React/TypeScript/Vite dashboard pages for dashboard, cases, network, leads, patterns, evidence, What-If scenarios, lakehouse status, and audit logs.
+- Frontend mock-data fallbacks when the API is unavailable.
+- Optional `CrimeGraphAI/import_graph.py` importer for reading `workspace.default.criminal_network_gold` from Databricks SQL and writing relationships to Neo4j. This importer is separate from the local backend graph path.
 
-- A local pipeline in `databricks/lakehouse_engine.py` that reads the synthetic CSVs, normalizes selected tables, and builds a combined relationship table. Despite the module name, the normal backend path is an in-process simulation and does not require a Databricks workspace.
-- A FastAPI backend (`backend/app/main.py`) that bootstraps the pipeline and graph at startup. The graph implementation is `LocalNetworkXAdapter`; it provides degree and betweenness metrics, greedy-modularity communities, bridge flags, case/entity subgraphs, shortest paths, and node-removal simulation.
-- Deterministic rule- and regex-based narrative entity/relationship extraction, pattern and investigation-lead generation, evidence lookups, audit entries, and What-If responses.
-- A React, TypeScript, and Vite dashboard with pages for the dashboard, cases, network, leads, patterns, evidence, What-If scenarios, lakehouse status, and audit logs. Vite proxies `/api` requests to the local backend. The frontend also contains mock-data fallbacks when API requests fail.
-- A separate `CrimeGraphAI/import_graph.py` script for importing a Databricks SQL table into Neo4j. This is not the graph adapter used by the local FastAPI backend.
+The local backend does not require a Databricks workspace or Neo4j server. It uses the checked-in synthetic CSVs and NetworkX. The optional LLM path uses the NVIDIA NIM-compatible OpenAI API only when `NVIDIA_API_KEY` is configured; deterministic fallbacks remain available without it.
 
-This repository does **not** implement a Neo4j backend adapter or PageRank calculation. The separate importer requires Databricks and Neo4j services and expects the table `workspace.default.criminal_network_gold`.
+## Tech stack
 
-## Requirements
+- **Backend:** Python 3.11+, FastAPI, Pydantic, Uvicorn, NetworkX, pytest
+- **Frontend:** React 19, TypeScript, Vite, Cytoscape, Tailwind CSS, Recharts, Lucide React
+- **Optional integrations:** OpenAI-compatible NVIDIA NIM API, Databricks SQL Connector, Neo4j
+- **Data:** checked-in synthetic CSV files under `data/synthetic/`
 
-- Python 3.11 or newer
-- Node.js `^20.19.0` or `>=22.12.0`, plus npm
+## Repository structure
 
-The local backend and frontend do not require Databricks, Neo4j, or API credentials.
+```text
+.
+├── api/                 # Serverless FastAPI entry point
+├── backend/app/         # API, graph, analytics, services, schemas, and AI/NLP code
+├── CrimeGraphAI/        # Optional Databricks-to-Neo4j importer
+├── data/synthetic/      # Synthetic CSV inputs and generator
+├── databricks/          # Local lakehouse-style pipeline
+├── frontend/            # React/Vite dashboard
+├── tests/               # Backend test suite
+├── requirements.txt     # Root backend/test dependencies
+├── docker-compose.yml   # Unverified deployment configuration
+└── vercel.json          # Vercel build and serverless routing configuration
+```
 
-## Local development
+`frontend/screenshot.png` is a checked-in dashboard screenshot.
 
-From the repository root, create and activate a Python virtual environment, then install the root requirements:
+## Local setup and run
+
+From the repository root:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-```
-
-Start the backend from the repository root:
-
-```bash
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-The backend bootstraps its local pipeline and graph at startup. In another terminal, install the locked frontend dependencies and start Vite:
+In a second terminal:
 
 ```bash
 cd frontend
@@ -45,40 +58,31 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. The API is at <http://127.0.0.1:8000>, and its interactive OpenAPI page is <http://127.0.0.1:8000/docs>.
+Open <http://localhost:5173>. The API is at <http://127.0.0.1:8000>; interactive API documentation is at <http://127.0.0.1:8000/docs>. Vite proxies `/api` requests to the backend.
 
-The bundled CSVs are already present. If you intentionally need to regenerate them, run `python data/synthetic/generate_synthetic_data.py` from the repository root. **This command overwrites the CSV files in `data/synthetic/`; do not run it if you need to preserve the checked-in sample data.**
-
-## API examples
-
-Useful routes include:
-
-- `GET /api/dashboard` and `GET /api/cases`
-- `GET /api/network` and `GET /api/network/path?source_id=P001&target_id=P023`
-- `GET /api/investigation-leads`, `GET /api/patterns`, and `GET /api/evidence/{evidence_id}`
-- `POST /api/what-if` with a JSON body such as `{"query":"What happens if P017 is removed from the network?"}`
-
-See `/docs` for the complete route and schema listing.
-
-## Tests and frontend checks
-
-With the Python environment active, run the backend tests from the repository root:
+To run the backend tests from the repository root:
 
 ```bash
 python -m pytest tests -v
 ```
 
-Run the frontend checks from `frontend/`:
+To run frontend checks from `frontend/`:
 
 ```bash
 npm run lint
 npm run build
 ```
 
-The Oxlint command may report warnings; the build runs TypeScript project checks and a Vite production build.
+The checked-in CSVs are ready to use. To regenerate them (overwriting the sample data), run:
 
-## Optional Databricks-to-Neo4j import
+```bash
+python data/synthetic/generate_synthetic_data.py
+```
 
-The separate `CrimeGraphAI/import_graph.py` script uses the packages in `CrimeGraphAI/requirements.txt` and reads a `.env` file from the current working directory. Configure the variables shown in `.env.example` only if you intend to run this external import; the local FastAPI backend does not read that file. Never commit real tokens or passwords. The importer connects to external services and writes relationships into Neo4j, so use it only with an appropriately configured test or authorized environment.
+## Optional integrations
 
-No license file or declared license is included in this repository.
+For the Databricks-to-Neo4j importer only, copy `.env.example` to `.env`, fill in authorized test-environment credentials, install `CrimeGraphAI/requirements.txt`, and run the importer from the repository root. Never commit `.env` or real credentials. For the optional backend LLM path, export `NVIDIA_API_KEY` before starting the server; without it, deterministic responses are used.
+
+## Status and limitations
+
+This is a prototype/demo backed by synthetic data, not a production investigative system. Authentication, authorization, production data governance, privacy controls, and operational security are not implemented. The local backend uses NetworkX rather than a live Neo4j adapter. The repository's `docker-compose.yml` references Dockerfiles that are not present and contains deployment settings that have not been validated, so the documented local Python/Node workflow is the supported run path. Review all generated leads and relationships with qualified humans.
